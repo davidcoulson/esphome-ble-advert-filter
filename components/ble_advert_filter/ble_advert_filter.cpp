@@ -165,6 +165,8 @@ bool BLEAdvertFilter::ibeacon_match_(const uint8_t *data, uint16_t len, int8_t *
         const uint8_t *uuid = &data[i + 6];
         const uint16_t major = (static_cast<uint16_t>(data[i + 22]) << 8) | data[i + 23];
         const uint16_t minor = (static_cast<uint16_t>(data[i + 24]) << 8) | data[i + 25];
+        if (!this->ibeacon_rules_enabled_)
+          return false;
         // Sorted most-specific-first, so the first hit is the one that wins.
         for (const auto &rule : this->ibeacon_rules_) {
           if (rule.has_minor && rule.minor != minor)
@@ -510,7 +512,7 @@ void BLEAdvertFilter::recompute_gate_() {
   if (this->allow_ibeacon_ && this->ibeacon_any_rssi_ != IBEACON_RSSI_INHERIT)
     loosen(this->ibeacon_any_rssi_);
   for (const auto &rule : this->ibeacon_rules_) {
-    if (rule.rssi != IBEACON_RSSI_INHERIT)
+    if (this->ibeacon_rules_enabled_ && rule.rssi != IBEACON_RSSI_INHERIT)
       loosen(rule.rssi);
   }
   if (this->allow_findmy_ && this->findmy_rssi_ != IBEACON_RSSI_INHERIT)
@@ -667,6 +669,8 @@ void BLEAdvertFilter::dump_config() {
   if (this->allow_ibeacon_) {
     ESP_LOGCONFIG(TAG, "  All iBeacons exempt from manufacturer_blocklist (RSSI limit %d dB)", this->ibeacon_any_rssi_);
   } else {
+    if (!this->ibeacon_rules_enabled_ && !this->ibeacon_rules_.empty())
+      ESP_LOGCONFIG(TAG, "  iBeacon rules below are switched OFF (set_ibeacon_rules_enabled)");
     for (const auto &rule : this->ibeacon_rules_) {
       if (rule.has_uuid) {
         ESP_LOGCONFIG(
@@ -785,7 +789,7 @@ bool BLEAdvertFilter::should_forward(const ble_device_base::RawAdvertisement &ad
   // own RSSI limit and should not be measured against the fleet threshold.
   int8_t ibeacon_limit = IBEACON_RSSI_INHERIT;
   bool ibeacon_has_limit = false;
-  if (category == CAT_DEFAULT && (this->allow_ibeacon_ || !this->ibeacon_rules_.empty()) &&
+  if (category == CAT_DEFAULT && (this->allow_ibeacon_ || (this->ibeacon_rules_enabled_ && !this->ibeacon_rules_.empty())) &&
       this->ibeacon_match_(data, data_len, &ibeacon_limit)) {
     category = CAT_IBEACON;
     // A rule with no rssi of its own INHERITS: it only exempts the advert from

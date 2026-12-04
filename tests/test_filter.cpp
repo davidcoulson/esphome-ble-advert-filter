@@ -348,6 +348,18 @@ int main() {
     check(x.f.get_min_rssi_gate() == -95, "the rule still opens the pre-gate to its limit");
   }
   {
+    // Rules switched off at runtime match nothing and stop holding the gate open; back on, they work again.
+    Fixture x; x.f.set_rssi_threshold(-75); x.f.set_rssi_floor(-90); x.f.add_blocked_manufacturer(0x004C);
+    x.f.add_ibeacon_rule(OUR_UUID, 1, -1, -95); x.f.set_ibeacon_rules_enabled(false); x.f.setup();
+    check(!x.fwd(STATIC_ADDR, RANDOM, -50, ibeacon(1, 1, OUR_UUID_BYTES)), "rules off: our probe is Apple noise again");
+    check(x.f.get_min_rssi_gate() == -75, "rules off: the pre-gate closes to the threshold");
+    x.f.set_ibeacon_rules_enabled(true);
+    check(x.fwd(STATIC_ADDR, RANDOM, -94, ibeacon(1, 1, OUR_UUID_BYTES)), "rules on again: our probe at its own -95 limit");
+    check(x.f.get_min_rssi_gate() == -95, "rules on again: the gate reopens");
+    x.f.set_ibeacon_rules_enabled(false);
+    check(!x.fwd(STATIC_ADDR, RANDOM, -94, ibeacon(1, 1, OUR_UUID_BYTES)), "and off again");
+  }
+  {
     Fixture x; x.f.set_rssi_threshold(-75); x.f.set_rssi_floor(-90); x.f.add_blocked_manufacturer(0x004C);
     x.f.add_ibeacon_rule(OUR_UUID, -1, -1, -85); x.f.setup();
     check(x.fwd(STATIC_ADDR, RANDOM, -84, ibeacon(7, 9, OUR_UUID_BYTES)) && !x.fwd(STATIC_ADDR, RANDOM, -84, ibeacon(7, 9, VENDOR_UUID_BYTES)),

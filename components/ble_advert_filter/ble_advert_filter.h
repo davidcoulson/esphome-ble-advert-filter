@@ -118,6 +118,15 @@ class BLEAdvertFilter : public Component {
   void add_ibeacon_major_minor(uint16_t major, uint16_t minor, int8_t rssi) {
     this->add_ibeacon_rule(nullptr, major, minor, rssi);
   }
+  /// Switch the allow_ibeacon rules off and on at runtime without losing them,
+  /// e.g. to forward the fleet's probe beacons only while a calibration runs.
+  /// On by default. Off, they match nothing and no longer loosen the pre-gate;
+  /// allow_ibeacon: true is not affected.
+  void set_ibeacon_rules_enabled(bool enabled) {
+    this->ibeacon_rules_enabled_ = enabled;
+    this->recompute_gate_();
+  }
+  bool get_ibeacon_rules_enabled() const { return this->ibeacon_rules_enabled_; }
   /// Cheap pre-gate: the loosest RSSI limit any rule in this config could
   /// apply. Anything weaker is dropped before the categoriser runs, so a fleet
   /// that lets its own beacons through at a low RSSI still does not pay an AES
@@ -388,6 +397,7 @@ class BLEAdvertFilter : public Component {
   bool allow_homekit_{true};
   bool allow_ibeacon_{false};
   int8_t ibeacon_any_rssi_{-127};
+  bool ibeacon_rules_enabled_{true};
   bool allow_findmy_{false};
   int8_t findmy_rssi_{IBEACON_RSSI_INHERIT};
   int8_t min_rssi_gate_{-127};
