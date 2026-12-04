@@ -36,9 +36,9 @@ ble_advert_filter:
       major: 1
       minor: [7, 8]
       rssi: -90
+    - major: 10
   # Codegen for the runtime switch: rules compiled in, starting off.
   ibeacon_rules_enabled: false
-    - major: 10
   irks:
     - "ffeeddccbbaa99887766554433221100"
   mac_allowlist:
