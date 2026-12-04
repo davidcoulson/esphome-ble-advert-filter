@@ -123,6 +123,10 @@ optionally major and minor):
 - `rssi` on a rule replaces both `rssi_threshold` and `rssi_floor` for the beacons it matches.
   Leave it out to use the normal limits.
 - If several rules match, the most specific one wins.
+- `ibeacon_rules_enabled: false` (option on `ble_advert_filter`) starts with the rules switched
+  off. Switch them from a lambda with `set_ibeacon_rules_enabled(bool)`, for example to forward
+  your own beacons only while something calibrates. Off, they match nothing and stop loosening
+  the RSSI pre-gate. `allow_ibeacon: true` is not affected.
 
 ## Sensors
 
@@ -199,6 +203,7 @@ Give the filter an `id` and call these from any lambda:
 | `set_rssi_threshold(int8_t)`, `get_rssi_threshold()` | Change or read the threshold |
 | `set_irks(std::string)` | Same as the action. Returns how many keys loaded, or -1 if none were found |
 | `clear_irks()` | Same as the action |
+| `set_ibeacon_rules_enabled(bool)`, `get_ibeacon_rules_enabled()` | Switch the `allow_ibeacon` rules off and on without losing them |
 | `get_irk_count()`, `get_irks()` | The loaded keys |
 | `get_adv_forwarded()`, `get_adv_dropped()`, `get_adv_dropped_rpa()`, `get_adv_forwarded_irk()`, `get_adv_allowed_service_uuid()`, `get_adv_dropped_floor()`, `get_adv_dropped_gate()`, `get_adv_forwarded_mac()`, `get_adv_forwarded_ibeacon()`, `get_adv_forwarded_findmy()`, `get_adv_forwarded_other()` | Running totals since boot, the numbers behind the sensors |
 | `tracked_seen_within(uint32_t ms)`, `set_tracked_rssi(int8_t)` | Whether a phone (`irks`) or tag (`mac_allowlist`) at least `tracked_rssi` strong was forwarded in the last `ms` milliseconds |

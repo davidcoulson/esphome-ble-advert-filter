@@ -46,6 +46,7 @@ CONF_ALLOW_ESPRESSIF = "allow_espressif"
 CONF_ALLOW_HOMEKIT = "allow_homekit"
 CONF_ALLOW_IBEACON = "allow_ibeacon"
 CONF_ALLOW_FINDMY = "allow_findmy"
+CONF_IBEACON_RULES_ENABLED = "ibeacon_rules_enabled"
 CONF_UUID = "uuid"
 CONF_MAJOR = "major"
 CONF_MINOR = "minor"
@@ -213,6 +214,8 @@ def _ibeacon_to_code(var: cg.MockObj, config: ConfigType) -> None:
         rssi = entry[CONF_RSSI]
         for minor in entry.get(CONF_MINOR) or [-1]:
             cg.add(var.add_ibeacon_rule(uuid, major, minor, rssi))
+    if not config[CONF_IBEACON_RULES_ENABLED]:
+        cg.add(var.set_ibeacon_rules_enabled(False))
 
 
 def _validate_rssi_floor(config: ConfigType) -> ConfigType:
@@ -280,6 +283,9 @@ CONFIG_SCHEMA = cv.Schema(
         # an iBeacon is usually exactly the noise the blocklist is there to
         # kill. Turn it on when something you own beacons.
         cv.Optional(CONF_ALLOW_IBEACON, default=False): _validate_allow_ibeacon,
+        # Whether the allow_ibeacon rules start switched on. A lambda flips them
+        # at runtime (set_ibeacon_rules_enabled), e.g. only while calibrating.
+        cv.Optional(CONF_IBEACON_RULES_ENABLED, default=True): cv.boolean,
         # FindMy accessories (AirTags, AirPods, licensed tags) are Apple
         # manufacturer data too, from a random static address no IRK resolves.
         cv.Optional(CONF_ALLOW_FINDMY, default=False): _validate_allow_findmy,
