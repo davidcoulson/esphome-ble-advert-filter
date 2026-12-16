@@ -51,6 +51,7 @@ CONF_UUID = "uuid"
 CONF_MAJOR = "major"
 CONF_MINOR = "minor"
 CONF_RSSI = "rssi"
+CONF_MIN_INTERVAL = "min_interval"
 CONF_DROP_NON_RESOLVABLE = "drop_non_resolvable"
 CONF_DROP_PAYLOADLESS = "drop_payloadless"
 CONF_NAME_BLOCKLIST = "name_blocklist"
@@ -148,6 +149,10 @@ _IBEACON_FILTER_SCHEMA = cv.All(
                 cv.int_range(min=-127, max=0),
                 cv.int_range(min=_IBEACON_RSSI_INHERIT, max=_IBEACON_RSSI_INHERIT),
             ),
+            # Forward at most one advert per beacon (per minor) in this long.
+            # For a beacon that only needs "is it there": a car in a garage
+            # advertises ~5 times a second. 0 = every advert.
+            cv.Optional(CONF_MIN_INTERVAL, default="0s"): cv.positive_time_period_milliseconds,
         }
     ),
     _validate_ibeacon_rule,
@@ -212,8 +217,9 @@ def _ibeacon_to_code(var: cg.MockObj, config: ConfigType) -> None:
         uuid = entry.get(CONF_UUID, cg.nullptr)
         major = entry.get(CONF_MAJOR, -1)
         rssi = entry[CONF_RSSI]
+        interval = entry[CONF_MIN_INTERVAL].total_milliseconds
         for minor in entry.get(CONF_MINOR) or [-1]:
-            cg.add(var.add_ibeacon_rule(uuid, major, minor, rssi))
+            cg.add(var.add_ibeacon_rule(uuid, major, minor, rssi, interval))
     if not config[CONF_IBEACON_RULES_ENABLED]:
         cg.add(var.set_ibeacon_rules_enabled(False))
 

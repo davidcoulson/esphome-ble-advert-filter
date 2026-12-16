@@ -113,7 +113,7 @@ class BLEAdvertFilter : public Component {
   ///
   /// uuid_hex is 32 hex characters, canonical order (as transmitted). A value
   /// that does not parse drops the rule rather than widening it to "any UUID".
-  void add_ibeacon_rule(const char *uuid_hex, int32_t major, int32_t minor, int8_t rssi);
+  void add_ibeacon_rule(const char *uuid_hex, int32_t major, int32_t minor, int8_t rssi, uint32_t min_interval_ms = 0);
   void add_ibeacon_major(uint16_t major, int8_t rssi) { this->add_ibeacon_rule(nullptr, major, -1, rssi); }
   void add_ibeacon_major_minor(uint16_t major, uint16_t minor, int8_t rssi) {
     this->add_ibeacon_rule(nullptr, major, minor, rssi);
@@ -326,7 +326,7 @@ class BLEAdvertFilter : public Component {
   uint32_t other_log_ms_{0};
   /// True when the advert is an iBeacon accepted by a configured filter;
   /// writes that filter's RSSI limit to limit_out.
-  bool ibeacon_match_(const uint8_t *data, uint16_t len, int8_t *limit_out) const;
+  bool ibeacon_match_(const uint8_t *data, uint16_t len, int8_t *limit_out, bool *throttled_out) const;
   bool findmy_match_(const uint8_t *data, uint16_t len) const;
   using Uuid128List = std::vector<std::array<uint8_t, 16>>;
   static bool payload_has_service_uuid_(const uint8_t *data, uint16_t len, const std::vector<uint16_t> &list16,
@@ -371,6 +371,15 @@ class BLEAdvertFilter : public Component {
     uint16_t major;
     uint16_t minor;
     int8_t rssi;  // IBEACON_RSSI_INHERIT = no limit of its own
+    // 0 = forward every advert. Otherwise at most one per minor per interval.
+    uint32_t min_interval_ms;
+    // Last forward per minor; shortcut: 4 beacons per rule, the oldest is evicted.
+    struct Seen {
+      uint16_t minor;
+      uint32_t ms;
+      bool used;
+    };
+    mutable std::array<Seen, 4> seen;
     bool has_uuid;
     bool has_major;
     bool has_minor;

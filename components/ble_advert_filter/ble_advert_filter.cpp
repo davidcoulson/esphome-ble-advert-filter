@@ -101,9 +101,11 @@ bool BLEAdvertFilter::findmy_match_(const uint8_t *data, uint16_t len) const {
   return false;
 }
 
-void BLEAdvertFilter::add_ibeacon_rule(const char *uuid_hex, int32_t major, int32_t minor, int8_t rssi) {
+void BLEAdvertFilter::add_ibeacon_rule(const char *uuid_hex, int32_t major, int32_t minor, int8_t rssi,
+                                       uint32_t min_interval_ms) {
   IBeaconRule rule{};
   rule.rssi = rssi;
+  rule.min_interval_ms = min_interval_ms;
   if (uuid_hex != nullptr) {
     // Fail closed: a UUID that does not parse must not become "any UUID".
     if (strlen(uuid_hex) != 32 || parse_hex(uuid_hex, 32, rule.uuid.data(), 16) != 32) {
@@ -131,7 +133,7 @@ void BLEAdvertFilter::add_ibeacon_rule(const char *uuid_hex, int32_t major, int3
   this->recompute_gate_();
 }
 
-bool BLEAdvertFilter::ibeacon_match_(const uint8_t *data, uint16_t len, int8_t *limit_out) const {
+bool BLEAdvertFilter::ibeacon_match_(const uint8_t *data, uint16_t len, int8_t *limit_out, bool *throttled_out) const {
   // Walks the AD structures looking for an iBeacon (Apple company id, subtype
   // 0x02) that one of the configured filters accepts. Writes that filter's RSSI
   // limit to limit_out (-127 = no limit) and returns true.
@@ -176,6 +178,32 @@ bool BLEAdvertFilter::ibeacon_match_(const uint8_t *data, uint16_t len, int8_t *
           if (rule.has_uuid && memcmp(uuid, rule.uuid.data(), 16) != 0)
             continue;
           *limit_out = rule.rssi;
+          if (rule.min_interval_ms != 0) {
+            const uint32_t now = millis();
+            IBeaconRule::Seen *slot = nullptr;
+            for (auto &s : rule.seen) {
+              if (s.used && s.minor == minor) {
+                slot = &s;
+                break;
+              }
+            }
+            if (slot != nullptr && static_cast<uint32_t>(now - slot->ms) < rule.min_interval_ms) {
+              *throttled_out = true;
+            } else {
+              if (slot == nullptr) {  // free slot, else the oldest
+                slot = &rule.seen[0];
+                for (auto &s : rule.seen) {
+                  if (!s.used) {
+                    slot = &s;
+                    break;
+                  }
+                  if (static_cast<uint32_t>(now - s.ms) > static_cast<uint32_t>(now - slot->ms))
+                    slot = &s;
+                }
+              }
+              *slot = {minor, now, true};
+            }
+          }
           return true;
         }
         // No rule for this one; keep looking for another iBeacon.
@@ -669,8 +697,9 @@ void BLEAdvertFilter::dump_config() {
   if (this->allow_ibeacon_) {
     ESP_LOGCONFIG(TAG, "  All iBeacons exempt from manufacturer_blocklist (RSSI limit %d dB)", this->ibeacon_any_rssi_);
   } else {
-    if (!this->ibeacon_rules_enabled_ && !this->ibeacon_rules_.empty())
+    if (!this->ibeacon_rules_enabled_ && !this->ibeacon_rules_.empty()) {
       ESP_LOGCONFIG(TAG, "  iBeacon rules below are switched OFF (set_ibeacon_rules_enabled)");
+    }
     for (const auto &rule : this->ibeacon_rules_) {
       if (rule.has_uuid) {
         ESP_LOGCONFIG(
@@ -789,8 +818,13 @@ bool BLEAdvertFilter::should_forward(const ble_device_base::RawAdvertisement &ad
   // own RSSI limit and should not be measured against the fleet threshold.
   int8_t ibeacon_limit = IBEACON_RSSI_INHERIT;
   bool ibeacon_has_limit = false;
+  bool ibeacon_throttled = false;
   if (category == CAT_DEFAULT && (this->allow_ibeacon_ || (this->ibeacon_rules_enabled_ && !this->ibeacon_rules_.empty())) &&
-      this->ibeacon_match_(data, data_len, &ibeacon_limit)) {
+      this->ibeacon_match_(data, data_len, &ibeacon_limit, &ibeacon_throttled)) {
+    if (ibeacon_throttled) {  // already forwarded this beacon within its rule's min_interval
+      this->adv_dropped_++;
+      return false;
+    }
     category = CAT_IBEACON;
     // A rule with no rssi of its own INHERITS: it only exempts the advert from
     // the manufacturer blocklist and leaves the distance rules alone. Omitting

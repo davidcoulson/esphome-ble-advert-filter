@@ -348,6 +348,19 @@ int main() {
     check(x.f.get_min_rssi_gate() == -95, "the rule still opens the pre-gate to its limit");
   }
   {
+    // min_interval: one advert per beacon (minor) per interval, other beacons unaffected.
+    Fixture x; x.f.set_rssi_threshold(-75); x.f.set_rssi_floor(-90); x.f.add_blocked_manufacturer(0x004C);
+    x.f.add_ibeacon_rule(OUR_UUID, 1, -1, -95, 10000); x.f.setup();
+    esphome::test_millis() = 1000;
+    check(x.fwd(STATIC_ADDR, RANDOM, -60, ibeacon(1, 1, OUR_UUID_BYTES)), "min_interval: the first advert goes through");
+    esphome::test_millis() = 1200;
+    check(!x.fwd(STATIC_ADDR, RANDOM, -60, ibeacon(1, 1, OUR_UUID_BYTES)), "min_interval: a repeat inside the interval is dropped");
+    check(x.fwd(STATIC_ADDR, RANDOM, -60, ibeacon(1, 2, OUR_UUID_BYTES)), "min_interval: another minor has its own clock");
+    esphome::test_millis() = 11001;
+    check(x.fwd(STATIC_ADDR, RANDOM, -60, ibeacon(1, 1, OUR_UUID_BYTES)), "min_interval: after the interval it goes through again");
+    esphome::test_millis() = 0;
+  }
+  {
     // Rules switched off at runtime match nothing and stop holding the gate open; back on, they work again.
     Fixture x; x.f.set_rssi_threshold(-75); x.f.set_rssi_floor(-90); x.f.add_blocked_manufacturer(0x004C);
     x.f.add_ibeacon_rule(OUR_UUID, 1, -1, -95); x.f.set_ibeacon_rules_enabled(false); x.f.setup();

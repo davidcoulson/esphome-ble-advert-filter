@@ -122,6 +122,9 @@ optionally major and minor):
   `major: 1` can let in other people's beacons left on factory settings.
 - `rssi` on a rule replaces both `rssi_threshold` and `rssi_floor` for the beacons it matches.
   Leave it out to use the normal limits.
+- `min_interval` (for example `min_interval: 10s`) forwards at most one advert per beacon (per `minor`)
+  in that time. Use it for a beacon you only need to know is there; a car's beacon sends about five a
+  second. Each rule tracks up to four beacons. Off by default.
 - If several rules match, the most specific one wins.
 - `ibeacon_rules_enabled: false` (option on `ble_advert_filter`) starts with the rules switched
   off. Switch them from a lambda with `set_ibeacon_rules_enabled(bool)`, for example to forward
