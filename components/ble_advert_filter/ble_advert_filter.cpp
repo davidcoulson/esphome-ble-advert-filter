@@ -505,6 +505,63 @@ int BLEAdvertFilter::set_irks(const std::string &text) {
   return static_cast<int>(this->irks_.size());
 }
 
+int BLEAdvertFilter::set_mac_allowlist(const std::string &text) {
+  // Scratch list first, as set_irks(): a bad input never half-replaces the live one.
+  std::vector<uint64_t> parsed;
+  auto in_run = [](char c) { return c == ':' || isxdigit(static_cast<unsigned char>(c)); };
+  const size_t n = text.size();
+  size_t i = 0;
+  while (i < n) {
+    if (!in_run(text[i])) {
+      i++;
+      continue;
+    }
+    size_t j = i;
+    while (j < n && in_run(text[j]))
+      j++;
+    // A maximal run of hex digits and colons is an address only if it is exactly
+    // HH:HH:HH:HH:HH:HH. Anything longer (a label glued on, an IPv6 address, a
+    // 7-octet run) is rejected whole, never trimmed into an address.
+    bool ok = j - i == 17;
+    uint64_t addr = 0;
+    for (size_t k = 0; ok && k < 17; k++) {
+      const char c = text[i + k];
+      if (k % 3 == 2) {
+        ok = c == ':';
+      } else {
+        ok = c != ':';  // inside the run, so anything else is a hex digit
+        addr = (addr << 4) | static_cast<uint64_t>(c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10);
+      }
+    }
+    if (ok) {
+      if (std::find(parsed.begin(), parsed.end(), addr) == parsed.end()) {
+        // The text arrives over the API from outside the device, and every entry
+        // is compared against every advertisement. Bound it.
+        if (parsed.size() >= MAX_RUNTIME_MACS) {
+          ESP_LOGW(TAG, "set_mac_allowlist: more than %u addresses, ignoring the rest",
+                   static_cast<unsigned>(MAX_RUNTIME_MACS));
+          break;
+        }
+        parsed.push_back(addr);
+      }
+    } else if (j - i > 17 && memchr(&text[i], ':', j - i) != nullptr) {
+      // Most likely a label written without a space before its address.
+      ESP_LOGW(TAG, "set_mac_allowlist: ignoring '%.*s', not a lone aa:bb:cc:dd:ee:ff", static_cast<int>(j - i),
+               &text[i]);
+    }
+    i = j;
+  }
+  if (parsed.empty()) {
+    ESP_LOGW(TAG, "set_mac_allowlist: no aa:bb:cc:dd:ee:ff addresses found, keeping the current %u",
+             static_cast<unsigned>(this->mac_allowlist_.size()));
+    return -1;
+  }
+  this->mac_allowlist_ = std::move(parsed);
+  this->recompute_gate_();
+  ESP_LOGI(TAG, "Loaded %u allowlisted MAC(s) at runtime", static_cast<unsigned>(this->mac_allowlist_.size()));
+  return static_cast<int>(this->mac_allowlist_.size());
+}
+
 void BLEAdvertFilter::recompute_gate_() {
   // The loosest limit any REACHABLE category could apply. A category nothing
   // can land in contributes nothing: with no mac_allowlist there is no CAT_MAC

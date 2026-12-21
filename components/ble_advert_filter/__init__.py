@@ -30,6 +30,12 @@ SetIrksAction = ble_advert_filter_ns.class_(
 ClearIrksAction = ble_advert_filter_ns.class_(
     "ClearIrksAction", automation.Action, cg.Parented.template(BLEAdvertFilter)
 )
+SetMacAllowlistAction = ble_advert_filter_ns.class_(
+    "SetMacAllowlistAction", automation.Action, cg.Parented.template(BLEAdvertFilter)
+)
+ClearMacAllowlistAction = ble_advert_filter_ns.class_(
+    "ClearMacAllowlistAction", automation.Action, cg.Parented.template(BLEAdvertFilter)
+)
 
 # How the sensor and number platforms name the filter they read.
 CONF_BLE_ADVERT_FILTER_ID = "ble_advert_filter_id"
@@ -403,6 +409,50 @@ async def set_irks_to_code(
     synchronous=True,
 )
 async def clear_irks_to_code(
+    config: ConfigType,
+    action_id: ID,
+    template_arg: cg.TemplateArguments,
+    args: TemplateArgsType,
+) -> MockObj:
+    var = cg.new_Pvariable(action_id, template_arg)
+    await cg.register_parented(var, config[CONF_ID])
+    return var
+
+
+@automation.register_action(
+    "ble_advert_filter.set_mac_allowlist",
+    SetMacAllowlistAction,
+    cv.maybe_simple_value(
+        {
+            cv.GenerateID(): cv.use_id(BLEAdvertFilter),
+            # Free text: every lone aa:bb:cc:dd:ee:ff is an address, so a Home
+            # Assistant entity can keep a label next to each one.
+            cv.Required(CONF_MAC_ALLOWLIST): cv.templatable(cv.string),
+        },
+        key=CONF_MAC_ALLOWLIST,
+    ),
+    synchronous=True,
+)
+async def set_mac_allowlist_to_code(
+    config: ConfigType,
+    action_id: ID,
+    template_arg: cg.TemplateArguments,
+    args: TemplateArgsType,
+) -> MockObj:
+    var = cg.new_Pvariable(action_id, template_arg)
+    await cg.register_parented(var, config[CONF_ID])
+    template_ = await cg.templatable(config[CONF_MAC_ALLOWLIST], args, cg.std_string)
+    cg.add(var.set_mac_allowlist(template_))
+    return var
+
+
+@automation.register_action(
+    "ble_advert_filter.clear_mac_allowlist",
+    ClearMacAllowlistAction,
+    cv.Schema({cv.GenerateID(): cv.use_id(BLEAdvertFilter)}),
+    synchronous=True,
+)
+async def clear_mac_allowlist_to_code(
     config: ConfigType,
     action_id: ID,
     template_arg: cg.TemplateArguments,
