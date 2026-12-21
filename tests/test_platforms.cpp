@@ -21,6 +21,8 @@ using esphome::ble_advert_filter::BLEAdvertFilterSensor;
 using esphome::ble_advert_filter::ClearIrksAction;
 using esphome::ble_advert_filter::RSSIThresholdNumber;
 using esphome::ble_advert_filter::SetIrksAction;
+using esphome::ble_advert_filter::SetMacAllowlistAction;
+using esphome::ble_advert_filter::ClearMacAllowlistAction;
 using esphome::ble_device_base::RawAdvertisement;
 
 namespace {
@@ -168,6 +170,17 @@ int main() {
     clear.set_parent(&r.filter);
     clear.play();
     check(r.filter.get_irk_count() == 0, "clear_irks empties it");
+
+    SetMacAllowlistAction<std::string> macs;
+    macs.set_parent(&r.filter);
+    macs.set_mac_allowlist(std::function<std::string(std::string)>([](std::string x) { return x; }));
+    macs.play(std::string("Fry: aa:bb:cc:dd:ee:ff"));
+    macs.play(std::string("unavailable"));
+    check(r.filter.get_mac_allowlist().size() == 1, "set_mac_allowlist loads, and text with no address keeps the list");
+    ClearMacAllowlistAction<> clear_macs;
+    clear_macs.set_parent(&r.filter);
+    clear_macs.play();
+    check(r.filter.get_mac_allowlist().empty(), "clear_mac_allowlist empties it");
   }
 
   std::printf("\n%s\n", failures ? "FAILED" : "all passed");

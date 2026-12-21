@@ -202,6 +202,11 @@ the list. The `forwarded_irk` sensor going flat while you're home is the giveawa
 Yes. Keep the list in Home Assistant and every proxy picks up changes. See
 [Loading IRKs from Home Assistant](docs/irks.md#loading-irks-from-home-assistant).
 
+**Can I add a tag's address without reflashing?**
+Yes, the same way: feed `ble_advert_filter.set_mac_allowlist` from a Home Assistant entity
+(text like `Fry: aa:bb:cc:dd:ee:ff`, one per line). See
+[Actions](docs/options.md#actions). New in v2.7.0.
+
 **How much CPU and memory does it use?**
 Very little. Most checks are a few comparisons. Matching an address against your IRKs is the
 expensive part, and the result is cached, so each address is checked once rather than every

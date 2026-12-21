@@ -26,4 +26,20 @@ template<typename... Ts> class ClearIrksAction : public Action<Ts...>, public Pa
   void play(const Ts &.../*x*/) override { this->parent_->clear_irks(); }
 };
 
+/// ble_advert_filter.set_mac_allowlist: replace mac_allowlist from YAML. Same
+/// rules as BLEAdvertFilter::set_mac_allowlist(): input with no valid address
+/// leaves the current list in place.
+template<typename... Ts> class SetMacAllowlistAction : public Action<Ts...>, public Parented<BLEAdvertFilter> {
+ public:
+  TEMPLATABLE_VALUE(std::string, mac_allowlist)
+
+  void play(const Ts &...x) override { this->parent_->set_mac_allowlist(this->mac_allowlist_.value(x...)); }
+};
+
+/// ble_advert_filter.clear_mac_allowlist: empty the list on purpose.
+template<typename... Ts> class ClearMacAllowlistAction : public Action<Ts...>, public Parented<BLEAdvertFilter> {
+ public:
+  void play(const Ts &.../*x*/) override { this->parent_->clear_mac_allowlist(); }
+};
+
 }  // namespace esphome::ble_advert_filter

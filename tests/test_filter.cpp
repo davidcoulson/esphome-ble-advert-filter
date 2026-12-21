@@ -453,6 +453,34 @@ int main() {
     check(x.f.get_irk_count() == 0 && x.fwd(STRANGER_RPA, RANDOM, -60, FLAGS), "clear_irks turns RPA gating off");
   }
 
+  std::printf("\n== runtime mac_allowlist ==\n");
+  {
+    Fixture x; x.f.set_allowlist_exclusive(true); x.f.set_rssi_threshold(-75); x.f.set_rssi_floor(-90); x.f.setup();
+    check(!x.fwd(STATIC_ADDR, RANDOM, -60, FLAGS) && x.f.get_min_rssi_gate() == -75, "exclusive with no list: the tag is dropped, gate at the threshold");
+    check(x.f.set_mac_allowlist("Fry: C0:11:22:33:44:55\nLeela: aa:bb:cc:dd:ee:ff") == 2 && x.f.get_mac_allowlist()[0] == STATIC_ADDR,
+          "named lines load, either case, first octet most significant");
+    check(x.fwd(STATIC_ADDR, RANDOM, -85, FLAGS) && x.f.get_min_rssi_gate() == -90, "and take effect at once, the gate loosened to the floor");
+    check(x.f.set_mac_allowlist("unavailable") == -1 && x.f.set_mac_allowlist("") == -1 && x.f.get_mac_allowlist().size() == 2,
+          "input with no address keeps the current list");
+    check(x.f.set_mac_allowlist("Bed:c0:11:22:33:44:55") == -1, "a label glued to its address is rejected, not trimmed");
+    check(x.f.set_mac_allowlist("c0:11:22:33:44:55:66 c0112233445 c0-11-22-33-44-55 c0:11:22:33:4:555") == -1,
+          "seven octets, bare hex, dashes and misplaced colons are not addresses");
+    check(x.f.set_mac_allowlist("{'Fry': 'c0:11:22:33:44:55', 'again': 'C0:11:22:33:44:55'}") == 1, "a stringified dict works and duplicates collapse");
+    {
+      std::string many;
+      for (int k = 0; k < 40; k++) {
+        char mac[24];
+        std::snprintf(mac, sizeof(mac), "c0:00:00:00:00:%02x,", k);
+        many += mac;
+      }
+      check(x.f.set_mac_allowlist(many) == 32 && x.f.get_mac_allowlist().size() == BLEAdvertFilter::MAX_RUNTIME_MACS,
+            "a runtime list is capped at MAX_RUNTIME_MACS");
+    }
+    x.f.clear_mac_allowlist();
+    check(x.f.get_mac_allowlist().empty() && !x.fwd(STATIC_ADDR, RANDOM, -60, FLAGS) && x.f.get_min_rssi_gate() == -75,
+          "clear_mac_allowlist empties it and re-tightens the gate");
+  }
+
   std::printf("\n== the pre-gate ==\n");
   {
     Fixture x; fleet_config(x);

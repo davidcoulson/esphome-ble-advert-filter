@@ -84,6 +84,7 @@ text_sensor:
     lambda: 'return {"phone: 00112233445566778899aabbccddeeff"};'
     on_value:
       - ble_advert_filter.set_irks: !lambda "return x;"
+      - ble_advert_filter.set_mac_allowlist: !lambda "return x;"
 
 button:
   - platform: template
@@ -91,3 +92,6 @@ button:
     on_press:
       - ble_advert_filter.clear_irks:
       - ble_advert_filter.set_irks: "00112233445566778899aabbccddeeff"
+      - ble_advert_filter.clear_mac_allowlist:
+      - ble_advert_filter.set_mac_allowlist:
+          mac_allowlist: "Fry: aa:bb:cc:dd:ee:ff"

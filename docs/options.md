@@ -188,14 +188,26 @@ range, since that's where the dial starts; the config check tells you if it isn'
 on_...:
   - ble_advert_filter.set_irks: !lambda "return x;"
   - ble_advert_filter.clear_irks:
+  - ble_advert_filter.set_mac_allowlist: !lambda "return x;"
+  - ble_advert_filter.clear_mac_allowlist:
 ```
 
 - `ble_advert_filter.set_irks`: replace the IRK list. Takes text containing the keys, or
   `irks:` with a value or lambda. Text with no valid key is ignored and the current list kept.
   See [Loading IRKs from Home Assistant](irks.md#loading-irks-from-home-assistant).
 - `ble_advert_filter.clear_irks`: empty the list on purpose. This turns IRK checking off.
+- `ble_advert_filter.set_mac_allowlist`: replace `mac_allowlist`, so a new tag does not mean
+  reflashing every proxy. Takes text, or `mac_allowlist:` with a value or lambda. Every
+  address written `aa:bb:cc:dd:ee:ff` (either case) with neither a hex digit nor a colon
+  touching it on either side is loaded, and everything else is ignored, so a list like
+  `Fry: aa:bb:cc:dd:ee:ff` one per line works. Leave a space after the name's colon:
+  `Fry:aa:bb:...` is one long run and is skipped with a warning. Dashes, bare hex and
+  7-octet runs are not addresses. Duplicates are dropped and at most 32 are loaded. Text with
+  no valid address is ignored and the current list kept, so an `unavailable` entity cannot
+  wipe your tags. The new list replaces the YAML one until the next reboot.
+- `ble_advert_filter.clear_mac_allowlist`: empty `mac_allowlist` on purpose.
 
-Both take an optional `id` if you have more than one filter.
+All four take an optional `id` if you have more than one filter.
 
 ## Using it from lambdas
 
@@ -206,6 +218,8 @@ Give the filter an `id` and call these from any lambda:
 | `set_rssi_threshold(int8_t)`, `get_rssi_threshold()` | Change or read the threshold |
 | `set_irks(std::string)` | Same as the action. Returns how many keys loaded, or -1 if none were found |
 | `clear_irks()` | Same as the action |
+| `set_mac_allowlist(std::string)`, `clear_mac_allowlist()` | Same as the actions. `set_mac_allowlist` returns how many addresses loaded, or -1 if none were found |
+| `get_mac_allowlist()` | The live list, as 48-bit addresses with the first octet most significant, for saving it to flash |
 | `set_ibeacon_rules_enabled(bool)`, `get_ibeacon_rules_enabled()` | Switch the `allow_ibeacon` rules off and on without losing them |
 | `get_irk_count()`, `get_irks()` | The loaded keys |
 | `get_adv_forwarded()`, `get_adv_dropped()`, `get_adv_dropped_rpa()`, `get_adv_forwarded_irk()`, `get_adv_allowed_service_uuid()`, `get_adv_dropped_floor()`, `get_adv_dropped_gate()`, `get_adv_forwarded_mac()`, `get_adv_forwarded_ibeacon()`, `get_adv_forwarded_findmy()`, `get_adv_forwarded_other()` | Running totals since boot, the numbers behind the sensors |

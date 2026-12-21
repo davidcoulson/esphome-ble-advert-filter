@@ -229,6 +229,37 @@ class BLEAdvertFilter : public Component {
     this->mac_allowlist_.push_back(addr);
     this->recompute_gate_();
   }
+  /// Replace mac_allowlist at runtime - typically from a Home Assistant entity,
+  /// so a new tag does not mean reflashing every proxy. The same contract as
+  /// set_irks():
+  ///
+  /// An address is exactly six two-digit hex pairs joined by colons
+  /// (aa:bb:cc:dd:ee:ff, either case), standing alone: the characters on both
+  /// sides must be neither hex digits nor colons. Everything else is ignored, so
+  /// "Fry: aa:bb:cc:dd:ee:ff" lines, commas, quotes and a stringified dict all
+  /// work. A label can only be read as an address if it is itself one; a label
+  /// glued to its address ("Fry:aa:bb:...") makes a longer run that is rejected
+  /// with a warning rather than misread. Duplicates are dropped.
+  ///
+  /// Returns the number of addresses installed. Text with NO valid address leaves
+  /// the current list untouched and returns -1: an entity that is briefly
+  /// unavailable must not be able to wipe the pet tags, which allowlist_exclusive
+  /// would then drop. Use clear_mac_allowlist() to empty it on purpose.
+  ///
+  /// Safe to call at any time: advertisements and API state updates are both
+  /// dispatched from the main loop, so the list is never swapped mid-lookup, and
+  /// no verdict is cached per allowlisted address (the RPA cache is only reached
+  /// by adverts the allowlist did not match). At most MAX_RUNTIME_MACS are taken.
+  static constexpr size_t MAX_RUNTIME_MACS = 32;
+  int set_mac_allowlist(const std::string &text);
+  /// Deliberately empty mac_allowlist.
+  void clear_mac_allowlist() {
+    this->mac_allowlist_.clear();
+    this->recompute_gate_();
+  }
+  /// The live list, read-only (48-bit addresses, first octet most significant),
+  /// so a YAML lambda can persist the last good list to flash.
+  const std::vector<uint64_t> &get_mac_allowlist() const { return this->mac_allowlist_; }
   /// Address this proxy ignores entirely, everything else proceeding normally.
   ///
   /// For multi-proxy bonding conflicts: when several proxies are in range of a
